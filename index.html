@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="목표" />
+<meta name="theme-color" content="#FAFAF8" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-192.svg" />
+<title>목표 달력</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --bg: #FAFAF8;
+    --surface: #FFFFFF;
+    --ink: #14171A;
+    --sub: #767B82;
+    --accent: #1F5C42;
+    --accent-soft: #E4EFE9;
+    --gold: #B98A2E;
+    --gold-soft: #F5ECDA;
+    --line: #E7E4DD;
+    --danger: #B3492F;
+    --danger-soft: #B3492F12;
+    --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+    --font-body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+    --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    /* Keep light theme intentionally — paper/ledger feel */
+  }
+
+  html, body { height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font-body); }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100dvh;
+  }
+
+  /* ---------- Header ---------- */
+  header {
+    padding: 52px 20px 4px;
+    background: var(--bg);
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  .month-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 6px;
+  }
+
+  .month-title {
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  .month-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .nav-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: none;
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+    font-size: 16px;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .nav-btn:active { transform: scale(0.92); }
+
+  .today-pill {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 14px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: none;
+    cursor: pointer;
+    margin-left: 6px;
+  }
+
+  /* ---------- Calendar ---------- */
+  .calendar-wrap {
+    padding: 14px 14px 0;
+  }
+
+  .weekday-row {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    margin-bottom: 4px;
+  }
+  .weekday-row span {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--sub);
+    font-family: var(--font-mono);
+  }
+  .weekday-row span:first-child { color: #C0594A; }
+  .weekday-row span:last-child { color: #3D6FA8; }
+
+  .day-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    row-gap: 2px;
+  }
+
+  .day-cell {
+    position: relative;
+    height: 50px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .day-cell .ring-svg {
+    position: absolute;
+    width: 38px;
+    height: 38px;
+    transform: rotate(-90deg);
+  }
+  .day-cell .ring-bg { fill: none; stroke: var(--line); stroke-width: 2.5; }
+  .day-cell .ring-fg {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.6s ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .day-cell .ring-fg { transition: none; }
+  }
+
+  .day-cell .sel-bg {
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--ink);
+  }
+
+  .day-num {
+    position: relative;
+    z-index: 2;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  .day-cell.muted .day-num { color: #C9C5BC; }
+  .day-cell.selected .day-num { color: #FFFFFF; font-weight: 700; }
+
+  .day-cell.today:not(.selected) .day-num { color: var(--accent); font-weight: 700; }
+  .day-cell.today:not(.selected)::after {
+    content: '';
+    position: absolute;
+    bottom: 4px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--gold);
+  }
+
+  /* ---------- Detail card ---------- */
+  .detail-section {
+    padding: 18px 20px 0;
+  }
+
+  .detail-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .detail-date {
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .detail-stat {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--sub);
+    font-weight: 600;
+  }
+  .detail-stat.complete { color: var(--accent); }
+
+  .goal-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .goal-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 12px 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    animation: rise 0.18s ease;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  .goal-check {
+    width: 21px;
+    height: 21px;
+    border-radius: 50%;
+    border: 2px solid var(--line);
+    flex-shrink: 0;
+    background: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .goal-check.checked { background: var(--accent); border-color: var(--accent); }
+  .goal-check.checked::after {
+    content: '';
+    width: 5px; height: 9px;
+    border: 2px solid white;
+    border-top: none; border-left: none;
+    transform: rotate(42deg) translateY(-1px);
+  }
+
+  .goal-text {
+    flex: 1;
+    font-size: 15px;
+    line-height: 1.4;
+    word-break: break-word;
+    cursor: text;
+  }
+  .goal-item.done .goal-text { text-decoration: line-through; color: #B9B5AC; }
+
+  .goal-edit-input {
+    flex: 1;
+    font-size: 15px;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-family: inherit;
+    color: var(--ink);
+  }
+
+  .goal-period {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--sub);
+    flex-shrink: 0;
+  }
+
+  .goal-del {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: none;
+    background: var(--danger-soft);
+    color: var(--danger);
+    font-size: 13px;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .empty-day {
+    text-align: center;
+    padding: 28px 12px;
+    color: var(--sub);
+    font-size: 13px;
+  }
+  .empty-day .icon { font-size: 28px; margin-bottom: 6px; }
+
+  main { flex: 1; overflow-y: auto; }
+
+  /* ---------- Add bar ---------- */
+  .add-bar {
+    position: fixed;
+    bottom: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 100%; max-width: 480px;
+    background: rgba(250, 250, 248, 0.94);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--line);
+    padding: 12px 16px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .add-text-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .add-text-row input[type="text"] {
+    flex: 1;
+    height: 44px;
+    border-radius: 22px;
+    border: 1.5px solid var(--line);
+    padding: 0 16px;
+    font-size: 15px;
+    font-family: inherit;
+    background: var(--surface);
+    color: var(--ink);
+    outline: none;
+  }
+  .add-text-row input[type="text"]:focus { border-color: var(--accent); }
+
+  .chip-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .chips {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    flex: 1;
+    scrollbar-width: none;
+    padding-bottom: 1px;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+
+  .chip {
+    flex-shrink: 0;
+    padding: 7px 13px;
+    border-radius: 16px;
+    border: 1.5px solid var(--line);
+    background: var(--surface);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--sub);
+    cursor: pointer;
+  }
+  .chip.active {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: white;
+  }
+
+  .add-submit {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: none;
+    color: white;
+    font-size: 20px;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .add-submit:disabled { background: var(--line); }
+  .add-submit:active { transform: scale(0.93); }
+
+  .custom-date-row {
+    display: none;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .custom-date-row.show { display: flex; }
+
+  .custom-date-field {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .custom-date-field label {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--sub);
+    letter-spacing: 0.3px;
+  }
+  .custom-date-field input[type="date"] {
+    height: 38px;
+    border-radius: 10px;
+    border: 1.5px solid var(--line);
+    background: var(--surface);
+    padding: 0 10px;
+    font-size: 13px;
+    font-family: var(--font-mono);
+    color: var(--ink);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">GOAL CALENDAR</div>
+  <div class="month-row">
+    <div class="month-title" id="month-title"></div>
+    <div class="month-nav">
+      <button class="nav-btn" id="prev-btn" aria-label="이전 달">‹</button>
+      <button class="nav-btn" id="next-btn" aria-label="다음 달">›</button>
+      <button class="today-pill" id="today-btn">오늘</button>
+    </div>
+  </div>
+</header>
+
+<main id="main-scroll">
+  <div class="calendar-wrap">
+    <div class="weekday-row">
+      <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+    </div>
+    <div class="day-grid" id="day-grid"></div>
+  </div>
+
+  <div class="detail-section">
+    <div class="detail-head">
+      <div class="detail-date" id="detail-date"></div>
+      <div class="detail-stat" id="detail-stat"></div>
+    </div>
+    <ul class="goal-list" id="goal-list"></ul>
+  </div>
+</main>
+
+<div class="add-bar">
+  <div class="add-text-row">
+    <input type="text" id="goal-input" placeholder="새로운 목표를 입력하세요" maxlength="60" />
+  </div>
+  <div class="chip-row">
+    <div class="chips" id="chip-row">
+      <button class="chip active" data-mode="single">오늘만</button>
+      <button class="chip" data-mode="week">1주일</button>
+      <button class="chip" data-mode="month">1개월</button>
+      <button class="chip" data-mode="custom">기간 설정</button>
+    </div>
+    <button class="add-submit" id="add-btn" disabled>+</button>
+  </div>
+  <div class="custom-date-row" id="custom-date-row">
+    <div class="custom-date-field">
+      <label>시작일</label>
+      <input type="date" id="custom-start" />
+    </div>
+    <div class="custom-date-field">
+      <label>종료일</label>
+      <input type="date" id="custom-end" />
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ---------- State ---------- */
+  let goals = JSON.parse(localStorage.getItem('goals') || '[]');
+  const today = new Date();
+  let viewYear = today.getFullYear();
+  let viewMonth = today.getMonth(); // 0-indexed
+  let selectedDateStr = formatDate(today);
+  let periodMode = 'single';
+
+  const todayStr = formatDate(today);
+
+  /* ---------- Date helpers ---------- */
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function formatDate(d) { return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+  function parseDate(s) { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); }
+  function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate()+n); return r; }
+  function addMonthsClamped(d, n) {
+    const r = new Date(d);
+    const day = r.getDate();
+    r.setMonth(r.getMonth()+n);
+    if (r.getDate() < day) r.setDate(0);
+    return r;
+  }
+  const WEEKDAY_KR = ['일','월','화','수','목','금','토'];
+
+  function save() { localStorage.setItem('goals', JSON.stringify(goals)); }
+
+  /* ---------- Goal helpers ---------- */
+  function goalsForDate(dateStr) {
+    return goals.filter(g => dateStr >= g.start && dateStr <= g.end);
+  }
+  function dayStats(dateStr) {
+    const list = goalsForDate(dateStr);
+    const done = list.filter(g => g.completed[dateStr]).length;
+    return { total: list.length, done };
+  }
+
+  /* ---------- Calendar render ---------- */
+  function buildMonthGrid(year, month) {
+    const firstWeekday = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const prevMonthDays = new Date(year, month, 0).getDate();
+    const cells = [];
+    for (let i = firstWeekday - 1; i >= 0; i--) {
+      cells.push({ date: new Date(year, month - 1, prevMonthDays - i), current: false });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      cells.push({ date: new Date(year, month, d), current: true });
+    }
+    while (cells.length % 7 !== 0) {
+      const last = cells[cells.length - 1].date;
+      cells.push({ date: addDays(last, 1), current: false });
+    }
+    return cells;
+  }
+
+  function renderCalendar() {
+    document.getElementById('month-title').textContent = `${viewYear}년 ${viewMonth + 1}월`;
+    const cells = buildMonthGrid(viewYear, viewMonth);
+    const grid = document.getElementById('day-grid');
+    const R = 16, C = 2 * Math.PI * R;
+
+    grid.innerHTML = cells.map(cell => {
+      const dStr = formatDate(cell.date);
+      const { total, done } = dayStats(dStr);
+      const ratio = total > 0 ? done / total : 0;
+      const offset = C * (1 - ratio);
+      const isSelected = dStr === selectedDateStr;
+      const isToday = dStr === todayStr;
+
+      const ring = total > 0 ? `
+        <svg class="ring-svg" viewBox="0 0 38 38">
+          <circle class="ring-bg" cx="19" cy="19" r="${R}"></circle>
+          <circle class="ring-fg" cx="19" cy="19" r="${R}"
+            stroke-dasharray="${C}" stroke-dashoffset="${C}" data-offset="${offset}"></circle>
+        </svg>` : '';
+
+      return `
+        <button class="day-cell ${cell.current ? '' : 'muted'} ${isSelected ? 'selected' : ''} ${isToday ? 'today' : ''}" data-date="${dStr}">
+          ${isSelected ? '<span class="sel-bg"></span>' : ''}
+          ${ring}
+          <span class="day-num">${cell.date.getDate()}</span>
+        </button>`;
+    }).join('');
+
+    // animate rings in
+    requestAnimationFrame(() => {
+      grid.querySelectorAll('.ring-fg').forEach(el => {
+        const off = el.dataset.offset;
+        requestAnimationFrame(() => { el.style.strokeDashoffset = off; });
+      });
+    });
+
+    grid.querySelectorAll('.day-cell').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const dStr = btn.dataset.date;
+        const d = parseDate(dStr);
+        if (d.getMonth() !== viewMonth || d.getFullYear() !== viewYear) {
+          viewYear = d.getFullYear(); viewMonth = d.getMonth();
+        }
+        selectedDateStr = dStr;
+        renderCalendar();
+        renderDetail();
+      });
+    });
+  }
+
+  /* ---------- Detail render ---------- */
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function fmtPeriod(g) {
+    if (g.start === g.end) return '';
+    const s = g.start.slice(5).replace('-','.');
+    const e = g.end.slice(5).replace('-','.');
+    return `${s}~${e}`;
+  }
+
+  function renderDetail() {
+    const d = parseDate(selectedDateStr);
+    document.getElementById('detail-date').textContent =
+      `${d.getMonth()+1}월 ${d.getDate()}일 (${WEEKDAY_KR[d.getDay()]})`;
+
+    const list = goalsForDate(selectedDateStr);
+    const statEl = document.getElementById('detail-stat');
+    if (list.length === 0) {
+      statEl.textContent = '';
+      statEl.className = 'detail-stat';
+    } else {
+      const done = list.filter(g => g.completed[selectedDateStr]).length;
+      statEl.textContent = `${done}/${list.length} 완료`;
+      statEl.className = 'detail-stat' + (done === list.length ? ' complete' : '');
+    }
+
+    const listEl = document.getElementById('goal-list');
+    if (list.length === 0) {
+      listEl.innerHTML = `<li class="empty-day"><div class="icon">○</div>이 날의 목표가 없어요</li>`;
+      return;
+    }
+
+    listEl.innerHTML = list.map(g => {
+      const checked = !!g.completed[selectedDateStr];
+      return `
+        <li class="goal-item ${checked ? 'done' : ''}" data-id="${g.id}">
+          <button class="goal-check ${checked ? 'checked' : ''}" data-action="toggle" aria-label="완료 토글"></button>
+          <span class="goal-text" data-action="edit">${escHtml(g.text)}</span>
+          <span class="goal-period">${fmtPeriod(g)}</span>
+          <button class="goal-del" data-action="delete" aria-label="삭제">✕</button>
+        </li>`;
+    }).join('');
+  }
+
+  document.getElementById('goal-list').addEventListener('click', e => {
+    const li = e.target.closest('[data-id]');
+    if (!li) return;
+    const id = Number(li.dataset.id);
+    const action = e.target.dataset.action;
+    const goal = goals.find(g => g.id === id);
+    if (!goal) return;
+
+    if (action === 'toggle') {
+      goal.completed[selectedDateStr] = !goal.completed[selectedDateStr];
+      save(); renderCalendar(); renderDetail();
+    } else if (action === 'delete') {
+      goals = goals.filter(g => g.id !== id);
+      save(); renderCalendar(); renderDetail();
+    } else if (action === 'edit') {
+      const span = e.target;
+      const input = document.createElement('input');
+      input.className = 'goal-edit-input';
+      input.value = goal.text;
+      span.replaceWith(input);
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+      const commit = () => {
+        const val = input.value.trim();
+        if (val) goal.text = val;
+        save(); renderDetail();
+      };
+      input.addEventListener('blur', commit);
+      input.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter') input.blur();
+        if (ev.key === 'Escape') { renderDetail(); }
+      });
+    }
+  });
+
+  /* ---------- Add goal bar ---------- */
+  const goalInput = document.getElementById('goal-input');
+  const addBtn = document.getElementById('add-btn');
+  const chipRow = document.getElementById('chip-row');
+  const customRow = document.getElementById('custom-date-row');
+  const customStart = document.getElementById('custom-start');
+  const customEnd = document.getElementById('custom-end');
+
+  goalInput.addEventListener('input', () => { addBtn.disabled = !goalInput.value.trim(); });
+  goalInput.addEventListener('keydown', e => { if (e.key === 'Enter') addGoal(); });
+
+  chipRow.addEventListener('click', e => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    periodMode = chip.dataset.mode;
+    chipRow.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c === chip));
+    if (periodMode === 'custom') {
+      customStart.value = selectedDateStr;
+      customEnd.value = selectedDateStr;
+      customRow.classList.add('show');
+    } else {
+      customRow.classList.remove('show');
+    }
+  });
+
+  function addGoal() {
+    const text = goalInput.value.trim();
+    if (!text) return;
+
+    const anchor = parseDate(selectedDateStr);
+    let start = selectedDateStr, end = selectedDateStr;
+
+    if (periodMode === 'week') {
+      end = formatDate(addDays(anchor, 6));
+    } else if (periodMode === 'month') {
+      end = formatDate(addDays(addMonthsClamped(anchor, 1), -1));
+    } else if (periodMode === 'custom') {
+      start = customStart.value || selectedDateStr;
+      end = customEnd.value || selectedDateStr;
+      if (end < start) { const t = start; start = end; end = t; }
+    }
+
+    goals.push({ id: Date.now(), text, start, end, completed: {} });
+    save();
+
+    goalInput.value = '';
+    addBtn.disabled = true;
+    periodMode = 'single';
+    chipRow.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.mode === 'single'));
+    customRow.classList.remove('show');
+
+    renderCalendar();
+    renderDetail();
+  }
+  addBtn.addEventListener('click', addGoal);
+
+  /* ---------- Month nav ---------- */
+  document.getElementById('prev-btn').addEventListener('click', () => {
+    viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+    renderCalendar();
+  });
+  document.getElementById('next-btn').addEventListener('click', () => {
+    viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+    renderCalendar();
+  });
+  document.getElementById('today-btn').addEventListener('click', () => {
+    viewYear = today.getFullYear(); viewMonth = today.getMonth();
+    selectedDateStr = todayStr;
+    renderCalendar(); renderDetail();
+  });
+
+  /* ---------- Bottom bar padding ---------- */
+  function adjustPadding() {
+    const bar = document.querySelector('.add-bar');
+    document.getElementById('main-scroll').style.paddingBottom = (bar.offsetHeight + 20) + 'px';
+  }
+  window.addEventListener('resize', adjustPadding);
+
+  /* ---------- Service worker ---------- */
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+
+  /* ---------- Init ---------- */
+  renderCalendar();
+  renderDetail();
+  adjustPadding();
+  setTimeout(adjustPadding, 50);
+</script>
+</body>
+</html>
